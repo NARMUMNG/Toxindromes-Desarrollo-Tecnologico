@@ -16,13 +16,15 @@
 	<string name="btn_scan_clue">Escanear QR</string>
 	<string name="btn_scan_nfc">Escanear NFC</string>
 	<string name="btn_diagnose">Diagnosticar</string>
-	<string name="clue_label">Pista #%1$d</string>
+	<string name="clue_label">#%1$d</string>
 
 	<string name="nfc_dialog_title">Lectura NFC Activa 📡</string>
 	<string name="nfc_dialog_msg">Acerca la etiqueta o tarjeta NFC al reverso de tu dispositivo para leer la pista.</string>
 	<string name="nfc_not_supported">⚠️ Este dispositivo no cuenta con sensor NFC.</string>
 	<string name="nfc_disabled">⚠️ El sensor NFC está desactivado. Por favor, actívalo en los ajustes de tu teléfono.</string>
 	<string name="desc_toggle_theme">Cambiar modo oscuro</string>
+
+	<!-- avatar -->
 
 	<!-- NIVELES DE ESTUDIO -->
 	<string-array name="niveles_estudio">

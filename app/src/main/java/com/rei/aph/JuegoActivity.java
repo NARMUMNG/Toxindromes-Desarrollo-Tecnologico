@@ -5,6 +5,7 @@ import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.res.ColorStateList;
 import android.nfc.NdefMessage;
 import android.nfc.NdefRecord;
 import android.nfc.NfcAdapter;
@@ -20,6 +21,7 @@ import android.widget.TextView;
 
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.app.AppCompatDelegate;
+import androidx.core.content.ContextCompat;
 
 import com.google.mlkit.vision.barcode.common.Barcode;
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanner;
@@ -224,17 +226,15 @@ public class JuegoActivity extends AppCompatActivity {
 			if (numeroSintoma >= 0 && numeroSintoma < ToxindromeLogic.sintomasNombres.length) {
 				double val = (double) numeroSintoma;
 				if (listaNumeros.contains(val)) {
-					String emoji = ToxindromeLogic.sintomasEmojis[numeroSintoma];
 					String nombre = ToxindromeLogic.sintomasNombres[numeroSintoma];
 					SketchwareUtil.showMessage(getApplicationContext(),
-							"⚠️ " + emoji + " " + nombre + " ya está en la lista.");
+							nombre + " ya está en la lista.");
 				} else {
 					listaNumeros.add(val);
 					actualizarUI();
-					String emoji = ToxindromeLogic.sintomasEmojis[numeroSintoma];
 					String nombre = ToxindromeLogic.sintomasNombres[numeroSintoma];
 					SketchwareUtil.showMessage(getApplicationContext(),
-							"✅ (" + fuente + ") " + emoji + " " + nombre + " agregado.");
+							nombre + " agregado (" + fuente + ").");
 				}
 			} else {
 				SketchwareUtil.showMessage(getApplicationContext(), "Pista no válida para esta simulación (" + numeroSintoma + ")");
@@ -308,13 +308,49 @@ public class JuegoActivity extends AppCompatActivity {
 			
 			FirebaseManager.getInstance().uploadSimulationData(record);
 
-			feedback.setPositiveButton("Nuevo Caso / Reiniciar", (d, w) -> reiniciarSimulacion());
+			// boton del avatar, al volver se vuelve a mostrar el resultado
+			feedback.setPositiveButton("Ver avatar", (d, w) -> abrirAvatar(sintomasEnteros));
 			feedback.setNegativeButton("Cerrar", null);
-			feedback.show();
+			feedback.setNeutralButton("Nuevo Caso / Reiniciar", (d, w) -> reiniciarSimulacion());
+			feedback.setCancelable(false);
+			ultimoResultado = feedback;
+			mostrarResultado(feedback);
 		});
 
 		builder.setNegativeButton("Aún no sé (Cancelar)", null);
 		builder.show();
+	}
+
+	// AVATAR 3D
+
+	private static final int RC_AVATAR = 7001;
+	private AlertDialog.Builder ultimoResultado;
+
+	private void mostrarResultado(AlertDialog.Builder b) {
+		AlertDialog dlg = b.show();
+		android.widget.Button ver = dlg.getButton(AlertDialog.BUTTON_POSITIVE);
+		if (ver != null) {
+			float dp = getResources().getDisplayMetrics().density;
+			android.graphics.drawable.GradientDrawable fondo = new android.graphics.drawable.GradientDrawable();
+			fondo.setColor(android.graphics.Color.parseColor("#0284C7"));
+			fondo.setCornerRadius(12 * dp);
+			ver.setBackground(fondo);
+			ver.setTextColor(android.graphics.Color.WHITE);
+			ver.setTypeface(ver.getTypeface(), android.graphics.Typeface.BOLD);
+			ver.setPadding((int) (20 * dp), (int) (10 * dp), (int) (20 * dp), (int) (10 * dp));
+		}
+	}
+
+	private void abrirAvatar(List<Integer> sintomas) {
+		Avatar3DActivity.abrir(this, sintomas, RC_AVATAR);
+	}
+
+	@Override
+	protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+		super.onActivityResult(requestCode, resultCode, data);
+		if (requestCode == RC_AVATAR && ultimoResultado != null) {
+			mostrarResultado(ultimoResultado);
+		}
 	}
 
 	private void reiniciarSimulacion() {
@@ -366,8 +402,10 @@ public class JuegoActivity extends AppCompatActivity {
 				view = getLayoutInflater().inflate(R.layout.item_sintoma, parent, false);
 			}
 
-			TextView txtEmoji = view.findViewById(R.id.txtEmojiSintoma);
+			ImageView imgIcono = view.findViewById(R.id.imgIconoSintoma);
+			ImageView imgIndicador = view.findViewById(R.id.imgIndicadorSintoma);
 			TextView txtNombre = view.findViewById(R.id.txtNombreSintoma);
+			TextView txtDetalle = view.findViewById(R.id.txtDetalleSintoma);
 			TextView txtNumero = view.findViewById(R.id.txtNumeroSintoma);
 			ImageView imgEliminar = view.findViewById(R.id.imgEliminarSintoma);
 
@@ -375,8 +413,26 @@ public class JuegoActivity extends AppCompatActivity {
 			if (num != null) {
 				int index = num.intValue();
 				if (index >= 0 && index < ToxindromeLogic.sintomasNombres.length) {
-					txtEmoji.setText(ToxindromeLogic.sintomasEmojis[index]);
-					txtNombre.setText(ToxindromeLogic.sintomasNombres[index]);
+					int sistema = ToxindromeLogic.sintomasSistema[index];
+					int colorFondo = ContextCompat.getColor(getContext(), ToxindromeLogic.sistemaColorFondo(sistema));
+					int colorGlifo = ContextCompat.getColor(getContext(), ToxindromeLogic.sistemaColorGlifo(sistema));
+
+					imgIcono.setImageResource(ToxindromeLogic.sintomasIconos[index]);
+					imgIcono.setBackgroundTintList(ColorStateList.valueOf(colorFondo));
+					imgIcono.setImageTintList(ColorStateList.valueOf(colorGlifo));
+					imgIcono.setContentDescription(ToxindromeLogic.sintomasNombres[index]);
+
+					int indicador = ToxindromeLogic.indicadorDrawable(ToxindromeLogic.sintomasIndicador[index]);
+					if (indicador != 0) {
+						imgIndicador.setImageResource(indicador);
+						imgIndicador.setImageTintList(ColorStateList.valueOf(colorGlifo));
+						imgIndicador.setVisibility(View.VISIBLE);
+					} else {
+						imgIndicador.setVisibility(View.GONE);
+					}
+
+					txtNombre.setText(ToxindromeLogic.sintomasTitulo[index]);
+					txtDetalle.setText(ToxindromeLogic.sintomasDetalle[index]);
 				}
 			}
 			txtNumero.setText(getString(R.string.clue_label, position + 1));
@@ -389,7 +445,7 @@ public class JuegoActivity extends AppCompatActivity {
 						int idx = eliminado.intValue();
 						if (idx >= 0 && idx < ToxindromeLogic.sintomasNombres.length) {
 							SketchwareUtil.showMessage(getApplicationContext(),
-									"🗑️ " + ToxindromeLogic.sintomasNombres[idx] + " eliminado.");
+									ToxindromeLogic.sintomasNombres[idx] + " eliminado.");
 						}
 					}
 				}

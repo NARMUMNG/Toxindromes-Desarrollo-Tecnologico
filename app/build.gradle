@@ -39,6 +39,9 @@ dependencies {
 	// AndroidX AppCompat
 	implementation 'androidx.appcompat:appcompat:1.7.0'
 
+	// para el avatar 3D
+	implementation 'androidx.webkit:webkit:1.11.0'
+
 	// Escáner de Códigos QR nativo
 	implementation 'com.google.android.gms:play-services-code-scanner:16.1.0'
 	

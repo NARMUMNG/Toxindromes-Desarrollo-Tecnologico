@@ -32,6 +32,18 @@
 	<color name="medical_red">#DC2626</color>
 	<color name="symptom_chip_bg">#F8FAFC</color>
 
+	<!-- colores por sistema (iconos) -->
+	<color name="sys_cardio_bg">#FCE7F3</color>
+	<color name="sys_cardio_fg">#9D174D</color>
+	<color name="sys_termo_bg">#FEF3C7</color>
+	<color name="sys_termo_fg">#92400E</color>
+	<color name="sys_auto_bg">#CCFBF1</color>
+	<color name="sys_auto_fg">#115E59</color>
+	<color name="sys_gi_bg">#ECFCCB</color>
+	<color name="sys_gi_fg">#3F6212</color>
+	<color name="sys_neuro_bg">#E0E7FF</color>
+	<color name="sys_neuro_fg">#3730A3</color>
+
 	<color name="colorControlHighlight">#1E293B</color>
 	<color name="colorControlNormal">#64748B</color>
 </resources>

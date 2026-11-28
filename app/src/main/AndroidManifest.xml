@@ -37,6 +37,11 @@
 			android:supportsPictureInPicture="true"
 			android:screenOrientation="portrait" />
 
+		<activity
+			android:name=".Avatar3DActivity"
+			android:hardwareAccelerated="true"
+			android:screenOrientation="portrait" />
+
 		<uses-library
 			android:name="org.apache.http.legacy"
 			android:required="false" />
