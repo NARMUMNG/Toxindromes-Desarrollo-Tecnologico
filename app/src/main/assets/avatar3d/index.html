@@ -28,11 +28,16 @@ model-viewer{width:100%;height:100%;--poster-color:transparent;background:radial
 #ley{position:absolute;bottom:66px;left:50%;transform:translateX(-50%);white-space:nowrap;background:var(--card);padding:4px 6px;border-radius:999px;box-shadow:0 1px 6px #0002;font:500 11px system-ui;color:var(--sub);pointer-events:none}
 #ley span{display:inline-flex;align-items:center;gap:5px;margin:0 8px}
 #ley i{width:8px;height:8px;border-radius:50%;background:#0EA5E9;display:inline-block}#ley i.f{background:none;border:1.5px dashed #94A3B8}.lab.izq{left:8px;border-left:3px solid var(--c)}.lab.der{right:8px;border-right:3px solid var(--c)}
+#cargando{position:absolute;inset:0;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:radial-gradient(ellipse at 50% 40%,var(--card),var(--bg) 70%);color:var(--sub);font:500 13px system-ui;transition:opacity .8s ease}
+#cargando.fuera{opacity:0;pointer-events:none}
+#cargando i{width:28px;height:28px;border-radius:50%;border:3px solid #CBD5E1;border-top-color:#0EA5E9;animation:gira .9s linear infinite}
+@keyframes gira{to{transform:rotate(360deg)}}
 </style></head><body>
-<model-viewer id="mv" src="avatar.glb" camera-controls touch-action="none" interaction-prompt="none"
+<model-viewer id="mv" src="avatar.glb" autoplay animation-crossfade-duration="0" camera-controls touch-action="none" interaction-prompt="none"
   shadow-intensity="0.8" exposure="1.05" camera-orbit="0deg 80deg 1.9m" camera-target="0m 1.33m 0m"
   min-camera-orbit="auto auto 0.35m" max-camera-orbit="auto auto 4m" field-of-view="30deg"></model-viewer>
 <svg id="lineas"><defs></defs></svg>
+<div id="cargando"><i></i>Cargando paciente...</div>
 <div id="top"><b>Avatar del paciente</b><div id="sub"></div></div>
 <div id="ley"><span><i></i>Encontrado</span><span id="leyf"><i class="f"></i>Típico, no encontrado</span></div>
 <div id="credito" style="position:absolute;left:8px;bottom:4px;font:9px system-ui;color:var(--sub);opacity:0;transition:opacity .6s;pointer-events:none">Órganos: HuBMAP CCF 3D (CC BY 4.0)</div>
@@ -185,7 +190,41 @@ async function etiquetas(){
 const fade=(desde,hasta,ms,fn)=>new Promise(r=>{const t0=performance.now();(function f(t){const k=Math.min(1,(t-t0)/ms);fn(desde+(hasta-desde)*k*k*(3-2*k));k<1?requestAnimationFrame(f):r();})(t0);});
 const espera=ms=>new Promise(r=>setTimeout(r,ms));
 
+// el cuerpo no se muestra hasta que todos los materiales esten listos (si no se ve primero el pelo, los ojos, etc.)
+async function precompilar(){
+  try{
+    const sc=escena();let o=Object.getPrototypeOf(mv),sym=null;
+    while(o&&!sym){sym=Object.getOwnPropertySymbols(o).find(s=>s.description==="renderer");o=Object.getPrototypeOf(o);}
+    const gl=mv[sym]&&mv[sym].threeRenderer,cam=sc&&(sc.camera||(sc.getCamera&&sc.getCamera()));
+    if(gl&&gl.compileAsync&&sc&&cam){
+      const org=Object.values(organosObj);org.forEach(x=>x.visible=true);
+      await gl.compileAsync(sc,cam);
+      rayosMats.forEach(m=>{m.transparent=true;m.needsUpdate=true;});
+      await gl.compileAsync(sc,cam);
+      rayosMats.forEach(m=>{m.transparent=false;m.needsUpdate=true;});
+      org.forEach(x=>x.visible=false);
+    }
+  }catch(e){}
+  // esperar a que el brazo este abajo de verdad (si no, todavia esta en pose T)
+  const sc2=escena(),hombro=sc2&&buscar(sc2,"upperarm01.L"),codo=sc2&&buscar(sc2,"lowerarm01.L");
+  const t0=performance.now();
+  while(hombro&&codo&&performance.now()-t0<4000){
+    await new Promise(r=>requestAnimationFrame(r));
+    const a=new hombro.position.constructor(),b=a.clone();hombro.getWorldPosition(a);codo.getWorldPosition(b);
+    if(a.y-b.y>0.15)break;
+  }
+  for(let i=0;i<4;i++)await new Promise(r=>requestAnimationFrame(r));
+  await espera(250);
+  document.getElementById("cargando").classList.add("fuera");
+  await espera(500);
+}
+
+if(!FALTAN.length)document.getElementById("leyf").style.display="none";
+mv.addEventListener("error",()=>document.getElementById("cargando").classList.add("fuera"));
+setTimeout(()=>document.getElementById("cargando").classList.add("fuera"),15000);   // por si acaso
+
 mv.addEventListener("load",async()=>{
+  mv.play({repetitions:Infinity});   // que arranque ya animado, si no se alcanza a ver en pose T
   mv.model.materials.forEach(m=>{mats[m.name]=m;
     if(m.name.startsWith("SX_"))m.setAlphaMode("BLEND");
     else if(/eyebrow|eyelash|short02|hair|high-poly/i.test(m.name)){m.setAlphaMode("MASK");m.setAlphaCutoff(0.5);}
@@ -197,9 +236,9 @@ mv.addEventListener("load",async()=>{
     if(mats.SX_sudor){mats.SX_sudor.pbrMetallicRoughness.setBaseColorFactor(tono(0.95,0.04));mats.SX_sudor.pbrMetallicRoughness.setRoughnessFactor(0.32);}
     if(mats.SX_saliva){mats.SX_saliva.pbrMetallicRoughness.setBaseColorFactor(tono(0.55,0.4));mats.SX_saliva.pbrMetallicRoughness.setRoughnessFactor(0.3);}}
   prepararRayosX();
+  await precompilar();
   const et=await etiquetas(),hs=et.encontrados;
   if(!et.faltan.length)document.getElementById("leyf").style.display="none";
-  mv.play({repetitions:Infinity});
   // loop de los signos
   while(true){
     if(palidez&&piel)await fade(0,1,1200,k=>piel.pbrMetallicRoughness.setBaseColorFactor(pielBase.map((c,i)=>i<3?c*(1-k*(1-[0.9,0.93,1][i])):c)));
